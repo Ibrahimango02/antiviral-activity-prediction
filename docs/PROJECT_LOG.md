@@ -162,6 +162,90 @@ real and should be named rather than waited for.
 | Small hyperparameter grids | With only ~100–200 validation actives, a large search would mostly fit noise, and it would blow the CPU budget. |
 | Test set scored once per configuration | Nothing is ever selected on test. |
 
-**Results:** _pending — run in progress._
+**Fingerprint diagnostics**
+
+```
+shape                 : (41,120, 2048)
+mean bits set         : 39.3  (density 1.9%)
+minimum bits set      : 3
+always-zero bits      : 0
+fingerprint-identical : 644 molecules in 281 groups
+```
+
+**Test-set results** (hyperparameters chosen on validation AUPRC; the test set
+was scored once per configuration)
+
+| Split | Model | AUROC | AUPRC | AUPRC 95% CI | EF @ 1% |
+| --- | --- | ---: | ---: | :---: | ---: |
+| Random (leakage control) | Random forest | 0.856 | 0.495 | 0.415 – 0.589 | 26.2 |
+| Random (leakage control) | Logistic regression | 0.813 | 0.446 | 0.355 – 0.533 | 23.2 |
+| Scaffold, seeded (3 seeds) | Random forest | 0.802 ± 0.035 | 0.395 ± 0.021 | — | 17.9 |
+| Scaffold, seeded (3 seeds) | Logistic regression | 0.786 ± 0.003 | 0.366 ± 0.024 | — | 18.5 |
+| Scaffold, deterministic | Random forest | 0.657 | 0.171 | 0.100 – 0.263 | 17.6 |
+| Scaffold, deterministic | Logistic regression | 0.629 | 0.142 | 0.079 – 0.232 | 16.5 |
+
+Chance baselines: AUROC 0.500; AUPRC equals the split's positive rate
+(0.022 deterministic, 0.033 random). On the deterministic split the forest's
+AUPRC is therefore 7.7× chance; on the random split, 15.2×.
+
+**Findings**
+
+1. **Leakage is worth a factor of 2.9 in AUPRC.** The random forest is
+   identical across all three rows; only the split changes. AUPRC falls from
+   0.495 (random split) to 0.171 (deterministic scaffold split). Reporting the
+   random-split number would have looked like a strong result and been largely
+   an artefact of close relatives spanning the split.
+
+2. **The two scaffold variants are not interchangeable** (0.395 vs 0.171).
+   Both enforce the same guarantee, but the deterministic variant packs the
+   large families into training, leaving validation and test composed entirely
+   of singleton scaffolds. It is the strictly harder exam. Both are reported.
+
+3. **The random forest and the logistic regression are not clearly
+   distinguishable.** On the seeded splits, 0.395 ± 0.021 against
+   0.366 ± 0.024 — the intervals overlap. The honest conclusion is that the
+   difference is not resolved by this experiment, not that the forest wins.
+   Since the linear model cannot represent fragment interactions and performs
+   comparably, most of the usable signal is *which* fragments are present
+   rather than which co-occur. This is a useful prior for stage 3.
+
+4. **A mediocre AUROC coexists with strong early enrichment.** AUROC 0.657 on
+   the deterministic split, yet the top 1% of the ranking contains 17.6× more
+   actives than random selection. AUROC averages over the entire ranking,
+   where the model orders the mass of inactives poorly; a screening campaign
+   only ever tests the top slice. On the metric that matches the use case, the
+   model is useful.
+
+5. **Regularisation dominated the hyperparameter search.** The strongest
+   setting tested (`alpha = 33.3`) won on every split, and the weakest cost
+   roughly 0.1 AUPRC. With 2048 features and ~1,200 training actives, this is
+   high-dimensional overfitting behaving exactly as expected.
+
+6. **`max_features` barely mattered** for the forest (0.4165 vs 0.4178
+   validation AUPRC on seed 0) while `max_features=0.05` took 2.4× longer to
+   fit. `sqrt` was selected on most splits.
+
+**Limitations recorded**
+
+- **Fingerprint-identical molecules straddling the split.** 644 molecules
+  share an identical 2048-bit fingerprint with at least one other molecule,
+  either as genuine near-duplicates or as hash collisions. Of these, 17 groups
+  (40 molecules, **0.10%** of the dataset) straddle a split boundary in the
+  deterministic split and 74 groups (189 molecules, 0.46%) in the seeded
+  splits. For the fingerprint models these are effectively test items seen in
+  training. The magnitude is negligible, and it does not affect the graph
+  network, which reads the true molecular graph. Quantified rather than
+  assumed.
+- **Single model seed.** Model randomness is held fixed at seed 0; the ± here
+  is split variance only. Stage 4 varies the model seed as well.
+- **No refit on train+validation** after hyperparameter selection, so the
+  reported scores slightly understate what the chosen configuration could
+  achieve with 10% more training data. Deliberate: it keeps the training set
+  disjoint from the selection set.
+- **Narrow grids.** Two forest configurations and three regularisation
+  strengths. With ~100–200 validation actives a wider search would largely fit
+  noise.
+
+**Wall time:** 604 s for all five splits and both model families, on CPU.
 
 ---
