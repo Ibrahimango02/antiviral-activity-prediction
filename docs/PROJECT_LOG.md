@@ -636,3 +636,98 @@ property of the standard protocol rather than patched.
 **Wall time:** roughly 95 minutes for all seven reproducible training runs on CPU, plus about 55 minutes of superseded runs.
 
 ---
+
+---
+
+## Stage 4 — Ablation: class weighting
+
+**The question.** With 3.5% actives, a model can do well by leaning towards
+"inactive". Re-weighting the rare class during training is among the first
+remedies anyone reaches for in an imbalanced problem, and a reviewer who
+knows the area will ask whether it was tried. This ablation changes exactly
+one thing — how much a positive example counts in the loss — and holds data,
+splits, model seeds and hyperparameter grids fixed.
+
+**Implementation.** `class_weight="balanced"` for both baselines, and
+`--pos-weight balanced` for the network, which computes
+*n*<sub>negative</sub> / *n*<sub>positive</sub> on each split's own train set
+— the same quantity scikit-learn uses. It came to 25.64 on the deterministic
+split. The network's flag previously accepted only a fixed float, which would
+have applied one split's ratio to all of them and made the two halves of the
+ablation subtly different experiments.
+
+**Prediction recorded before the runs:** a null result was expected. AUROC
+and AUPRC are threshold-free — they depend only on the ordering of
+predictions — while class weighting principally moves a decision boundary.
+
+**Result: weighting made every model worse on every protocol.**
+
+| Model | Protocol | Unweighted AUPRC | Weighted AUPRC | Δ |
+| --- | --- | ---: | ---: | ---: |
+| Random forest | deterministic | 0.171 | 0.147 | −0.024 |
+| Logistic regression | deterministic | 0.142 | 0.131 | −0.011 |
+| GIN | deterministic | 0.145 ± 0.035 | 0.135 ± 0.020 | −0.011 |
+| Random forest | seeded | 0.395 ± 0.021 | 0.371 ± 0.034 | −0.023 |
+| Logistic regression | seeded | 0.366 ± 0.024 | 0.334 ± 0.038 | −0.032 |
+| GIN | seeded | 0.348 ± 0.043 | 0.325 ± 0.020 | −0.023 |
+
+Per model, the paired tests over the three seeded splits are inconclusive
+(p = 0.38, 0.10, 0.36). Pooling all nine paired comparisons — three models
+across three splits — gives a clearer picture:
+
+```
+deltas   -0.049  -0.052  +0.018  -0.015  -0.040  -0.029  -0.015  +0.006  -0.060
+mean     -0.026,  negative in 7 of 9
+one-sample t-test   p = 0.019
+Wilcoxon signed-rank p = 0.039
+sign test            p = 0.180
+```
+
+The parametric and rank tests agree that the drop is real; the sign test,
+which uses only the direction and discards magnitude, does not reach
+significance. Reported together rather than selecting the most favourable:
+the two negative deltas are small (+0.018, +0.006) while several negative
+ones are large, which is exactly the pattern that separates a sign test from
+the others. The honest summary is that weighting **consistently reduced**
+AUPRC, by about 0.026 on average.
+
+Early enrichment moved the same way or stayed flat — EF @ 1% fell from 17.9
+to 16.6 for the forest and 18.5 to 16.6 for logistic regression on the
+seeded splits, and was unchanged for the forest on the deterministic split.
+No model benefited on any metric.
+
+**Why weighting hurts here**
+
+The prediction was that weighting would do nothing. It did something, in the
+wrong direction, and the reason is instructive. Up-weighting positives
+twenty-six-fold makes the model pay heavily for missing any active,
+including the ones that are mislabelled or structurally unlike every other
+active. With roughly 1,200 training positives drawn from a noisy
+single-run assay, a meaningful share are unreliable. Weighting forces the
+model to contort its decision surface to accommodate them, which costs more
+in ranking quality than the extra sensitivity gains.
+
+This also explains the direction of the earlier hyperparameter selections:
+the strongest available L2 penalty won on every split in Stage 2. Both
+findings point the same way — on this dataset the binding constraint is
+noise and scarcity of positives, not insufficient attention to them.
+
+**What this licenses**
+
+The ablation does not show that class weighting is a bad idea in general.
+It shows that on this dataset, with these models and threshold-free ranking
+metrics, it does not help and mildly hurts. Had precision at a fixed
+operating threshold been the target, the conclusion could differ, because
+that is the quantity weighting actually manipulates.
+
+**Limitations**
+
+- Three seeded splits remain few. The pooled tests borrow strength across
+  models, which is only legitimate because the question asked is about
+  weighting in general rather than about any single model.
+- Only one weighting scheme was tested — the balanced ratio. Intermediate
+  values (say 5 or 10 rather than 25.6) were not swept, and a milder weight
+  might be neutral rather than harmful.
+- No resampling comparison. Undersampling the majority or SMOTE-style
+  oversampling are the other standard responses to imbalance and were not
+  tried.

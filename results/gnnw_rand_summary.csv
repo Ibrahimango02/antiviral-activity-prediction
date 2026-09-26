@@ -1,0 +1,2 @@
+group,auroc_mean,auroc_std,auroc_count,auprc_mean,auprc_std,auprc_count,ef_1pct_mean,ef_1pct_std,ef_1pct_count
+scaffold_random,0.7873221262321998,0.011845159018246496,3,0.32527815010567923,0.020400088862833208,3,17.62296054619074,4.110940641841134,3
