@@ -455,8 +455,17 @@ protocol.
 
 ![Test AUPRC for all three models across the three split protocols. Scores
 fall from roughly 0.45-0.50 on the random split to 0.14-0.17 on the
-deterministic scaffold split, against a chance level of
-3.5%.](figures/auprc-by-split.svg)
+deterministic scaffold split, against per-protocol chance levels of 3.3%,
+3.9% and 2.2%.](figures/auprc-by-split.svg)
+
+The chance line is drawn per protocol rather than once across the figure.
+Chance AUPRC equals the positive rate of the test set being scored, and the
+three protocols hold out test sets with different positive rates — 3.3%, 3.9%
+and 2.2%. A single line would be wrong for two of the three groups, and would
+understate the deterministic bars most, which are the ones furthest above
+their own chance level (0.171 against 2.2%, a factor of 7.7, versus 0.495
+against 3.3%, a factor of 15). Each level is computed from the saved
+predictions, so it covers exactly the test sets the bars summarise.
 
 ![Precision-recall curves on the deterministic scaffold split for the random
 forest, logistic regression, and the GIN at three seeds, against a 2.2%

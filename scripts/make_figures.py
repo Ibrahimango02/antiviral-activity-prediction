@@ -13,6 +13,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
 from sklearn.metrics import precision_recall_curve
@@ -96,7 +97,27 @@ def collect_auprc() -> pd.DataFrame:
     return agg
 
 
-def figure_leakage_bars(agg: pd.DataFrame) -> Path:
+def chance_by_family() -> dict[str, float]:
+    """Mean test positive rate per protocol: the AUPRC a random ranker scores.
+
+    Taken from the saved predictions rather than from the split files, so the
+    chance level is computed over exactly the test sets the bars summarise. A
+    split that exists on disk but was never scored must not move the line.
+    """
+    rates: dict[str, list[float]] = {f: [] for f in FAMILY_ORDER}
+    seen: set[str] = set()
+    for path in sorted(PREDICTIONS.glob("*.npz")):
+        split_name = path.stem.split("__", 1)[0]
+        if split_name in seen:
+            continue
+        seen.add(split_name)
+        rates[split_family(split_name)].append(
+            float(np.load(path)["y_true"].mean())
+        )
+    return {f: float(np.mean(v)) for f, v in rates.items() if v}
+
+
+def figure_leakage_bars(agg: pd.DataFrame, chance_levels: dict[str, float]) -> Path:
     """AUPRC by split family: the cost of removing structural leakage."""
     models = ["random_forest", "logistic_regression", "gin"]
     width = 0.26
@@ -147,32 +168,47 @@ def figure_leakage_bars(agg: pd.DataFrame) -> Path:
                     color="#2c2c2c",
                 )
 
-    # Chance level is the positive rate, so AUPRC must be read against it
-    # rather than against zero.
-    ax.axhline(0.035, color="#878787", linestyle="--", linewidth=1)
-    # Parked in margin kept clear to the right of the last group, since every
-    # position inside the axes is covered by a bar.
-    ax.text(
-        2.78,
-        0.045,
-        "chance = 3.5%",
-        fontsize=8.5,
-        color="#5e5e5e",
-        ha="right",
-    )
-    ax.set_xlim(-0.55, 2.82)
+    # Chance AUPRC is the positive rate of the test set being scored, and the
+    # three protocols hold out test sets with different positive rates (2.2%
+    # to 4.8%). A single line across all three would be wrong for at least two
+    # of them, and would flatter the deterministic bars most, so each group
+    # gets its own marker.
+    for i, family in enumerate(FAMILY_ORDER):
+        level = chance_levels[family]
+        ax.plot(
+            [i - 0.45, i + 0.45],
+            [level, level],
+            color="#878787",
+            linestyle="--",
+            linewidth=1,
+        )
+        # Parked in the gap between groups: every position over a group is
+        # covered by a bar.
+        ax.text(
+            i + 0.52,
+            level,
+            f"{level:.1%}",
+            fontsize=8,
+            color="#5e5e5e",
+            ha="center",
+            va="center",
+        )
+    ax.set_xlim(-0.55, 2.6)
 
     ax.set_xticks(x)
     ax.set_xticklabels(FAMILY_ORDER)
     ax.set_ylabel("Test AUPRC")
     ax.set_ylim(0, 0.58)
     ax.set_title(
-        "The same models score two to three times higher when the split leaks",
+        "Every model scores about three times higher when the split leaks",
         fontsize=11.5,
         pad=12,
         loc="left",
     )
-    ax.legend(frameon=False, loc="upper right", fontsize=9)
+    handles, labels = ax.get_legend_handles_labels()
+    handles.append(Line2D([0], [0], color="#878787", linestyle="--", linewidth=1))
+    labels.append("Chance (test positive rate)")
+    ax.legend(handles, labels, frameon=False, loc="upper right", fontsize=9)
     ax.yaxis.grid(True, color="#efefef", linewidth=0.8)
     ax.set_axisbelow(True)
 
@@ -255,7 +291,7 @@ def main() -> int:
     FIGURES.mkdir(parents=True, exist_ok=True)
     agg = collect_auprc()
 
-    bars = figure_leakage_bars(agg)
+    bars = figure_leakage_bars(agg, chance_by_family())
     print(f"wrote {bars.relative_to(ROOT)}")
 
     curves = figure_pr_curves()
