@@ -1,0 +1,5 @@
+bucket,n,n_active,random_forest,logistic_regression,gin,nn_train_mean
+most isolated,1092,22,0.0223,0.0177,0.0226,0.289
+Q2,988,19,0.1596,0.0936,0.1481,0.37
+Q3,1011,20,0.1432,0.1513,0.1702,0.448
+most similar,1021,30,0.297,0.2527,0.3638,0.624
