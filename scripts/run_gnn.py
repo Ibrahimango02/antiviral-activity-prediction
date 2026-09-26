@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import pathlib
+import random
 import sys
 import time
 
@@ -49,9 +50,25 @@ PREDICTIONS = RESULTS / "predictions"
 
 
 def set_seed(seed: int) -> None:
-    """Everything stochastic in one place: weight init, dropout, shuffling."""
+    """Everything stochastic in one place: weight init, dropout, shuffling.
+
+    Seeding the generators is not sufficient on its own. The GINE layer
+    aggregates with index_add_, which PyTorch documents as non-deterministic:
+    when several threads add into the same row, the summation order varies
+    between runs, and floating-point addition is not associative. Two runs
+    with identical seeds then diverge in the last bits of the first epoch's
+    loss, and that difference compounds. Because early stopping selects on a
+    noisy validation curve, a difference far below any meaningful tolerance
+    flips which epoch is chosen, and the test score moves with it.
+
+    Observed directly: two runs of this script with the same seed gave epoch-0
+    losses of 0.225786 and 0.226585, and whole-run test AUPRC differing by
+    more than the spread across seeds.
+    """
     torch.manual_seed(seed)
     np.random.seed(seed)
+    random.seed(seed)
+    torch.use_deterministic_algorithms(True)
 
 
 def iterate_batches(graphs, indices, batch_size, rng=None):
