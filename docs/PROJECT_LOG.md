@@ -467,9 +467,23 @@ their own chance level (0.171 against 2.2%, a factor of 7.7, versus 0.495
 against 3.3%, a factor of 15). Each level is computed from the saved
 predictions, so it covers exactly the test sets the bars summarise.
 
-![Precision-recall curves on the deterministic scaffold split for the random
-forest, logistic regression, and the GIN at three seeds, against a 2.2%
-chance line.](figures/precision-recall-deterministic.svg)
+![Precision-recall curves for all three models under both scaffold
+protocols: the deterministic split with the GIN at three seeds, and seeded
+split 0.](figures/precision-recall.svg)
+
+Both scaffold protocols are shown rather than the deterministic split alone.
+The deterministic panel is the pessimistic case — every test molecule an
+unseen scaffold, and the fill-order flaw recorded below leaves it with the
+rarest actives — so presenting it by itself would show the models only under
+the one protocol this log criticises. The seeded panel is the same comparison
+without that flaw. The GIN appears three times in the left panel because
+three seeds were trained on that one fixed test set, so the spread between
+those lines is training variance alone, with no split variance mixed in.
+
+Both panels fall steeply: precision is high while only the most confident
+handful are flagged and collapses as recall rises. That is the same fact as
+the near-constant EF @ 1% — these models are useful for ranking a shortlist,
+not for recovering every active.
 
 Three observations:
 

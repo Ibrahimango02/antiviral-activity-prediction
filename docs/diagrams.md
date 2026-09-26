@@ -30,12 +30,13 @@ without retraining and cannot drift from the numbers in the log.
 | Figure | File | Status |
 | --- | --- | --- |
 | AUPRC by split protocol | `figures/auprc-by-split.svg` | done |
-| Precision-recall, deterministic split | `figures/precision-recall-deterministic.svg` | awaiting saved predictions |
+| Precision-recall, both scaffold protocols | `figures/precision-recall.svg` | done |
 
-The precision-recall figure needs per-molecule test scores, which the first
-training runs did not save — summary metrics cannot reconstruct a curve. Both
-training scripts now write their test scores to `results/predictions/`, and
-the figure is built once those exist.
+Both training scripts write per-molecule test scores to
+`results/predictions/`, which the precision-recall figure needs: summary
+metrics cannot reconstruct a curve. Saving them also makes every result
+recomputable without retraining, which is how the reproducibility defect
+recorded in the Stage 3 log came to light.
 
 ---
 

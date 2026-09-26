@@ -219,31 +219,31 @@ def figure_leakage_bars(agg: pd.DataFrame, chance_levels: dict[str, float]) -> P
     return out
 
 
-def figure_pr_curves() -> Path | None:
-    """Precision-recall on the deterministic split, the hardest setting."""
-    split = "scaffold_deterministic"
-    available = sorted(PREDICTIONS.glob(f"{split}__*.npz")) if PREDICTIONS.exists() else []
+def _draw_pr_panel(ax, split: str, title: str) -> bool:
+    """One precision-recall panel. Returns False if predictions are missing."""
+    available = (
+        sorted(PREDICTIONS.glob(f"{split}__*.npz")) if PREDICTIONS.exists() else []
+    )
     if not available:
-        return None
+        return False
 
-    fig, ax = plt.subplots(figsize=(6.4, 4.8))
     seen_gin = False
-
     for path in available:
         stem = path.stem.split("__", 1)[1]
         data = np.load(path)
         precision, recall, _ = precision_recall_curve(data["y_true"], data["y_score"])
 
         if stem.startswith("gin_seed"):
-            # Three seeds are drawn individually rather than averaged: the
-            # spread between them is itself a finding.
+            # Seeds are drawn individually rather than averaged: the spread
+            # between them is itself a finding, and averaging precision at
+            # fixed recall distorts the shape of a PR curve.
             ax.plot(
                 recall,
                 precision,
                 color=COLOURS["gin"],
                 linewidth=1.2,
                 alpha=0.75,
-                label=LABELS["gin"] + " (3 seeds)" if not seen_gin else None,
+                label=None if seen_gin else LABELS["gin"],
             )
             seen_gin = True
         elif stem in COLOURS:
@@ -259,29 +259,54 @@ def figure_pr_curves() -> Path | None:
     ax.axhline(positive_rate, color="#878787", linestyle="--", linewidth=1)
     ax.text(
         0.98,
-        positive_rate + 0.012,
-        f"chance ({positive_rate:.1%} actives)",
-        fontsize=8.5,
+        positive_rate + 0.015,
+        f"chance {positive_rate:.1%}",
+        fontsize=8,
         color="#5e5e5e",
         ha="right",
     )
 
     ax.set_xlabel("Recall")
-    ax.set_ylabel("Precision")
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
-    ax.set_title(
-        "Precision-recall, deterministic scaffold split",
-        fontsize=11.5,
-        pad=12,
-        loc="left",
-    )
-    ax.legend(frameon=False, fontsize=9)
+    ax.set_title(title, fontsize=10.5, pad=8, loc="left")
     ax.grid(True, color="#efefef", linewidth=0.8)
     ax.set_axisbelow(True)
+    return True
 
-    fig.tight_layout()
-    out = FIGURES / "precision-recall-deterministic.svg"
+
+def figure_pr_curves() -> Path | None:
+    """Both scaffold protocols side by side.
+
+    The deterministic split alone would show the models only under the
+    protocol whose fill order the log criticises, and only at their worst. The
+    seeded panel is the same comparison without that flaw.
+    """
+    panels = [
+        ("scaffold_deterministic", "Deterministic scaffold split (GIN: 3 seeds)"),
+        ("scaffold_random_seed0", "Seeded scaffold split, seed 0"),
+    ]
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 4.6), sharey=True)
+
+    drawn = [
+        _draw_pr_panel(ax, split, title)
+        for ax, (split, title) in zip(axes, panels)
+    ]
+    if not any(drawn):
+        plt.close(fig)
+        return None
+
+    axes[0].set_ylabel("Precision")
+    axes[0].legend(frameon=False, fontsize=9)
+    fig.suptitle(
+        "Precision falls away quickly: these models pick shortlists, not complete sets",
+        fontsize=11.5,
+        x=0.012,
+        ha="left",
+    )
+
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    out = FIGURES / "precision-recall.svg"
     fig.savefig(out, format="svg")
     plt.close(fig)
     return out
