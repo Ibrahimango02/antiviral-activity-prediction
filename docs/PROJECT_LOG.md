@@ -500,6 +500,81 @@ Three observations:
   already an average over many randomised trees and varies little, but the
   asymmetry is stated rather than left to be read as an accident.
 
+**Ranking versus superiority — what the results license**
+
+The random forest scored highest on all three protocols: 0.495, 0.395 and
+0.171 AUPRC, against the GIN's 0.455, 0.348 and 0.145 and logistic
+regression's 0.446, 0.366 and 0.142. That ranking is a fact about these
+runs. It does not establish that the forest is the better model.
+
+Winning on all three protocols is weaker evidence than it appears, for two
+reasons.
+
+- **The three results are not independent.** All three protocols partition
+  the same 41,120 molecules, and the seeded splits are three reshuffles of
+  one dataset. A small edge on this particular dataset reappears in each,
+  so the three wins are closer to one result observed three times than to
+  three confirmations.
+- **Ranking first three times is not rare by chance.** With three models, if
+  they were genuinely equivalent and the ordering were arbitrary, one
+  nominated model tops all three protocols about one time in nine — well
+  short of the conventional one-in-twenty bar.
+
+Combined with paired tests that return p = 0.32 and p = 0.33, the supported
+statement is: *the random forest ranked highest on all three protocols,
+though no pairwise difference reached significance at three splits.* That
+claims the observation without the inference.
+
+A concrete illustration of why the caveat matters rather than being
+pedantry: the GIN and logistic regression **swap places** between the two
+scaffold protocols (0.348 against 0.366 on the seeded splits, 0.145 against
+0.142 on the deterministic one). With gaps this small relative to the noise,
+their relative order is not a finding.
+
+**Why only the GIN was run with multiple seeds**
+
+A neural network starts from random weights and selects its stopping epoch
+off a noisy validation curve, so two seeds produce genuinely different
+models — demonstrated here by test AUPRC of 0.105, 0.164 and 0.167 on one
+fixed split. Repeated runs are the only way to separate that variance from
+the model's actual quality.
+
+The baselines have far less of it. A 300-tree forest is already an average
+over many randomised trees, and L2 logistic regression is convex, so it has
+one optimum that the solver reaches regardless of seed. Running them three
+times would have produced three near-identical numbers.
+
+This is a defensible asymmetry but still an asymmetry, and it is the reason
+error bars appear on only some rows of the deterministic table. A missing
+error bar means *not measured*, not *measured and found to be zero*.
+
+**Why the precision-recall figure uses these two protocols**
+
+- The **deterministic split** is the pessimistic case and the closest
+  analogue to prospective use: every test molecule carries a scaffold absent
+  from training.
+- It is a **single fixed split**, so each model yields exactly one
+  well-defined curve. On the seeded protocol each model produces three
+  rankings over three different test sets, and there is no clean way to
+  combine them — averaging precision at fixed recall distorts the curve's
+  shape, and nine lines are unreadable.
+- Three GIN seeds share **one** test set there, so the spread between those
+  lines is training variance with no split variance mixed in.
+- The **seeded panel** is included because the deterministic split is the
+  one this log criticises for its fill order. Showing only the protocol
+  whose construction the project itself flags, and only where the models
+  look worst, would invite a fair objection.
+
+**Why class weighting may well change nothing**
+
+Stage 4's ablation re-weights the rare positives during training. AUROC and
+AUPRC are threshold-free: they depend only on the order of the predictions,
+not on where a decision boundary is drawn. Class weighting primarily moves
+that boundary. It can change the ordering, but nothing guarantees it
+improves it. A null result is a likely and fully reportable outcome — the
+value of the ablation is in having tested the assumption rather than
+inherited it.
+
 **On the GIN and the random split**
 
 The random split exists only as a leakage control — to show how much a score
