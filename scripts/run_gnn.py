@@ -45,6 +45,7 @@ from src.graph import build_graphs, collate, graph_stats  # noqa: E402
 CLEAN = ROOT / "data" / "processed" / "hiv_clean.csv"
 SPLIT_DIR = ROOT / "data" / "processed" / "splits"
 RESULTS = ROOT / "results"
+PREDICTIONS = RESULTS / "predictions"
 
 
 def set_seed(seed: int) -> None:
@@ -198,6 +199,14 @@ def main() -> None:
                 all_curves.append({"split_name": split_name, "model_seed": seed, **row})
 
             test_scores = predict(model, graphs, idx["test"], args.batch_size)
+            # Raw scores are kept so precision-recall curves can be drawn
+            # without retraining.
+            PREDICTIONS.mkdir(parents=True, exist_ok=True)
+            np.savez(
+                PREDICTIONS / f"{split_name}__gin_seed{seed}.npz",
+                y_true=y[idx["test"]],
+                y_score=test_scores,
+            )
             metrics = evaluate_scores(y[idx["test"]], test_scores)
             lo, hi = bootstrap_ci(y[idx["test"]], test_scores, metric="auprc", seed=seed)
             runs.append(

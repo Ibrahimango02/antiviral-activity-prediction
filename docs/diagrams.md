@@ -23,6 +23,20 @@ readable on its own, with a caption that states what it shows.
 | 5 | GIN layer and forward pass | Mermaid |
 | 6 | Scaffold vs fragment | Mermaid |
 
+**Result figures** are generated from `results/` by
+`scripts/make_figures.py` rather than drawn by hand, so they regenerate
+without retraining and cannot drift from the numbers in the log.
+
+| Figure | File | Status |
+| --- | --- | --- |
+| AUPRC by split protocol | `figures/auprc-by-split.svg` | done |
+| Precision-recall, deterministic split | `figures/precision-recall-deterministic.svg` | awaiting saved predictions |
+
+The precision-recall figure needs per-molecule test scores, which the first
+training runs did not save — summary metrics cannot reconstruct a curve. Both
+training scripts now write their test scores to `results/predictions/`, and
+the figure is built once those exist.
+
 ---
 
 ## 1. The pipeline, end to end
