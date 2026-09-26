@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="320" viewBox="0 0 680 320" role="img" aria-labelledby="title desc">
+<title id="title">How an atom's view of the molecule grows with each message-passing layer</title>
+<desc id="desc">The same seven-atom molecule shown three times. At the start only the central atom is highlighted. After one layer its four direct neighbours are included. After two layers the two atoms a further bond away are included as well.</desc>
+<rect x="0" y="0" width="680" height="320" fill="#ffffff"/>
+<g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+
+<line x1="120" y1="110" x2="80" y2="85" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="120" y1="110" x2="160" y2="85" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="120" y1="110" x2="80" y2="140" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="120" y1="110" x2="160" y2="140" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="80" y1="140" x2="50" y2="170" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="160" y1="140" x2="190" y2="170" stroke="#5e5e5e" stroke-width="1.5"/>
+<circle cx="80" cy="85" r="7" fill="#efefef" stroke="#878787" stroke-width="0.8"/>
+<circle cx="160" cy="85" r="7" fill="#efefef" stroke="#878787" stroke-width="0.8"/>
+<circle cx="80" cy="140" r="7" fill="#efefef" stroke="#878787" stroke-width="0.8"/>
+<circle cx="160" cy="140" r="7" fill="#efefef" stroke="#878787" stroke-width="0.8"/>
+<circle cx="50" cy="170" r="7" fill="#efefef" stroke="#878787" stroke-width="0.8"/>
+<circle cx="190" cy="170" r="7" fill="#efefef" stroke="#878787" stroke-width="0.8"/>
+<circle cx="120" cy="110" r="8" fill="#CECBF6" stroke="#534AB7" stroke-width="1.2"/>
+<text x="120" y="215" text-anchor="middle" font-size="14" font-weight="500" fill="#2c2c2c">Start</text>
+<text x="120" y="234" text-anchor="middle" font-size="12" fill="#5e5e5e">Only itself</text>
+
+<line x1="330" y1="110" x2="290" y2="85" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="330" y1="110" x2="370" y2="85" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="330" y1="110" x2="290" y2="140" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="330" y1="110" x2="370" y2="140" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="290" y1="140" x2="260" y2="170" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="370" y1="140" x2="400" y2="170" stroke="#5e5e5e" stroke-width="1.5"/>
+<circle cx="260" cy="170" r="7" fill="#efefef" stroke="#878787" stroke-width="0.8"/>
+<circle cx="400" cy="170" r="7" fill="#efefef" stroke="#878787" stroke-width="0.8"/>
+<circle cx="290" cy="85" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="370" cy="85" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="290" cy="140" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="370" cy="140" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="330" cy="110" r="8" fill="#CECBF6" stroke="#534AB7" stroke-width="1.2"/>
+<text x="330" y="215" text-anchor="middle" font-size="14" font-weight="500" fill="#2c2c2c">After 1 layer</text>
+<text x="330" y="234" text-anchor="middle" font-size="12" fill="#5e5e5e">Direct neighbours</text>
+
+<line x1="540" y1="110" x2="500" y2="85" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="540" y1="110" x2="580" y2="85" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="540" y1="110" x2="500" y2="140" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="540" y1="110" x2="580" y2="140" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="500" y1="140" x2="470" y2="170" stroke="#5e5e5e" stroke-width="1.5"/>
+<line x1="580" y1="140" x2="610" y2="170" stroke="#5e5e5e" stroke-width="1.5"/>
+<circle cx="470" cy="170" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="610" cy="170" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="500" cy="85" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="580" cy="85" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="500" cy="140" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="580" cy="140" r="7" fill="#CECBF6" stroke="#534AB7" stroke-width="1"/>
+<circle cx="540" cy="110" r="8" fill="#CECBF6" stroke="#534AB7" stroke-width="1.2"/>
+<text x="540" y="215" text-anchor="middle" font-size="14" font-weight="500" fill="#2c2c2c">After 2 layers</text>
+<text x="540" y="234" text-anchor="middle" font-size="12" fill="#5e5e5e">Two bonds away</text>
+
+<text x="340" y="276" text-anchor="middle" font-size="12" fill="#5e5e5e">Purple marks what the central atom has information about. Three layers reach three bonds out</text>
+</g>
+</svg>

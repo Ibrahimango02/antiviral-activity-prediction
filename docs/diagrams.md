@@ -71,15 +71,10 @@ AUPRC — see the results section of the project log.
 
 ## 3. How a Morgan fingerprint is built
 
-```mermaid
-flowchart LR
-    A["Molecule<br/>SMILES string"] --> B["For each atom,<br/>take its neighbourhood<br/>out to 2 bonds"]
-    B --> C["Hash each fragment<br/>to an integer"]
-    C --> D["Integer mod 2048<br/>sets one bit"]
-    D --> E["2048-bit vector<br/>~39 bits set on average"]
-
-    style E fill:#EEEDFE,stroke:#534AB7
-```
+![Morgan fingerprint construction: an atom in a ring is highlighted with two
+dashed shells marking its radius 1 and radius 2 neighbourhood; that fragment
+passes through a hash function which sets one slot in a row of 2048 mostly
+empty bits.](figures/morgan-fingerprint.svg)
 
 Every molecule becomes the same fixed shape, which is what a random forest or
 logistic regression requires. Molecules sharing fragments end up with
@@ -101,28 +96,10 @@ Two consequences worth stating:
 Each message-passing layer lets an atom gather information from one bond
 further away. Three layers reach three bonds out.
 
-```mermaid
-flowchart LR
-    subgraph L0["Start"]
-        direction TB
-        A0["Central atom<br/>knows only itself"]
-    end
-    subgraph L1["After 1 layer"]
-        direction TB
-        A1["+ direct neighbours"]
-    end
-    subgraph L2["After 2 layers"]
-        direction TB
-        A2["+ atoms 2 bonds away"]
-    end
-    subgraph L3["After 3 layers"]
-        direction TB
-        A3["+ atoms 3 bonds away"]
-    end
-    A0 --> A1 --> A2 --> A3
-
-    style A3 fill:#EEEDFE,stroke:#534AB7
-```
+![Message passing: the same seven-atom molecule three times. At the start only
+the central atom is highlighted; after one layer its four direct neighbours
+are too; after two layers the atoms a further bond away are
+included.](figures/message-passing.svg)
 
 The layer count is therefore a decision about how far each atom can see. Three
 layers is roughly comparable in reach to the fingerprint's radius 2, but the
