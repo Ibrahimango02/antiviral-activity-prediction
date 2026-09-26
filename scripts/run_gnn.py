@@ -176,9 +176,13 @@ def main() -> None:
     parser.add_argument("--patience", type=int, default=8)
     parser.add_argument(
         "--pos-weight",
-        type=float,
         default=None,
-        help="stage 4 ablation; None means no class weighting",
+        help=(
+            "stage 4 ablation. A float, or 'balanced' for the train set's "
+            "negative-to-positive ratio, matching what scikit-learn's "
+            "class_weight='balanced' does for the baselines. Omit for no "
+            "class weighting."
+        ),
     )
     parser.add_argument("--splits", nargs="*", default=["scaffold_deterministic"])
     parser.add_argument("--model-seeds", nargs="*", type=int, default=[0])
@@ -205,12 +209,23 @@ def main() -> None:
     for split_name in args.splits:
         with np.load(SPLIT_DIR / f"{split_name}.npz") as handle:
             idx = {k: handle[k] for k in ("train", "valid", "test")}
+        if args.pos_weight is None:
+            pos_weight = None
+        elif args.pos_weight == "balanced":
+            # n_negative / n_positive on this split's train set, the same
+            # quantity scikit-learn uses for class_weight='balanced'.
+            y_train = y[idx["train"]]
+            pos_weight = float((len(y_train) - y_train.sum()) / y_train.sum())
+            print(f"  pos_weight (balanced) = {pos_weight:.2f}")
+        else:
+            pos_weight = float(args.pos_weight)
+
         for seed in args.model_seeds:
             print(f"\n{split_name}  model seed {seed}")
             model, curves, best_epoch = train_one(
                 graphs, idx, y, seed,
                 args.hidden_dim, args.n_layers, args.dropout, args.lr,
-                args.batch_size, args.max_epochs, args.patience, args.pos_weight,
+                args.batch_size, args.max_epochs, args.patience, pos_weight,
             )
             for row in curves:
                 all_curves.append({"split_name": split_name, "model_seed": seed, **row})
@@ -233,7 +248,7 @@ def main() -> None:
                     "model": "gin",
                     "model_seed": seed,
                     "best_epoch": best_epoch,
-                    "pos_weight": args.pos_weight,
+                    "pos_weight": pos_weight,
                     "valid_auprc": max(c["valid_auprc"] for c in curves),
                     **metrics,
                     "auprc_ci_low": lo,
