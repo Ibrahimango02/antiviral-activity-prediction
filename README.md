@@ -38,6 +38,34 @@ This project therefore has two aims:
 A per-molecule error analysis then examines where within the test set that
 performance originates.
 
+```mermaid
+flowchart TD
+    A["HIV.csv<br/>41,127 molecules"] --> B["Clean<br/>canonicalise, drop 7 unparseable"]
+    B --> C["Assign Murcko scaffold<br/>20,663 unique skeletons"]
+    C --> D["Scaffold split<br/>80 / 10 / 10"]
+    D --> E["train<br/>32,896"]
+    D --> F["valid<br/>4,112"]
+    D --> G["test<br/>4,112"]
+    E --> H["Morgan fingerprint<br/>radius 2, 2048 bits"]
+    F --> H
+    G --> H
+    H --> I["Random forest"]
+    H --> J["Logistic regression"]
+    E --> K["Molecular graph<br/>atoms and bonds"]
+    F --> K
+    G --> K
+    K --> L["Graph neural network"]
+    I --> M["AUROC, AUPRC, EF"]
+    J --> M
+    L --> M
+
+    style G fill:#FAEEDA,stroke:#854F0B
+    style M fill:#E1F5EE,stroke:#0F6E56
+```
+
+Validation selects hyperparameters and the stopping epoch. The test set is
+scored once per configuration and never used to select anything.
+
 ---
 
 ## 2. Data
@@ -84,6 +112,46 @@ disk so that every model is evaluated on identical splits.
 Scaffold splitting assigns every molecule its Bemis–Murcko scaffold — the
 ring systems and connecting bonds that remain after side chains are stripped
 — and guarantees that no scaffold appears in more than one partition.
+
+```mermaid
+flowchart LR
+    subgraph RS["Random split — leaks"]
+        direction TB
+        RT["train<br/>mol 1 (skeleton A)<br/>mol 3 (skeleton B)"]
+        RE["test<br/>mol 2 (skeleton A)<br/>mol 4 (skeleton B)"]
+    end
+    subgraph SS["Scaffold split — clean"]
+        direction TB
+        ST["train<br/>mol 1, mol 2<br/>(both skeleton A)"]
+        SE["test<br/>mol 3, mol 4<br/>(both skeleton B)"]
+    end
+
+    style RE fill:#FCEBEB,stroke:#A32D2D
+    style SE fill:#E1F5EE,stroke:#0F6E56
+```
+
+Four molecules, split two ways: 1 and 2 share a core skeleton, 3 and 4 share
+a different one. Under random assignment every test molecule has a close
+relative in training, so a model can score well by recognising the family.
+
+The scaffold is used only to decide partition membership; the models' input
+features are fragments, which are a different and much finer object:
+
+```mermaid
+flowchart TD
+    M["Aspirin<br/>CC(=O)Oc1ccccc1C(=O)O"]
+    M --> S["Scaffold<br/>c1ccccc1<br/>(one label per molecule)"]
+    M --> F["Fragments<br/>dozens per molecule"]
+    S --> SU["Used for: deciding<br/>which split a molecule goes to"]
+    F --> FU["Used for: the model's<br/>input features"]
+
+    style S fill:#FAECE7,stroke:#993C1D
+    style F fill:#EEEDFE,stroke:#534AB7
+```
+
+Two molecules can carry different scaffolds and still share many fragments,
+which is why a scaffold split reduces cross-boundary similarity without
+eliminating it.
 
 Stereochemistry is excluded from the scaffold key (`includeChirality=False`).
 Including it would permit a molecule and its own enantiomer to land on
@@ -143,6 +211,14 @@ mean bits set per molecule   39.3  (density 1.9%)
 always-zero bits                0
 ```
 
+![Morgan fingerprint construction](docs/figures/morgan-fingerprint.svg)
+
+Each atom's neighbourhood out to two bonds is hashed to an index in a
+2048-slot vector. Two consequences bear on interpretation: different
+fragments can collide on the same bit, so a set bit means "some fragment
+hashed here"; and the transform is not invertible, so individual bits are not
+interpretable chemical features.
+
 **Graph neural network.** A Graph Isomorphism Network with edge features
 (GINE), implemented directly in PyTorch:
 
@@ -153,6 +229,34 @@ h_v ← MLP( (1 + ε)·h_v + Σ_u ReLU(h_u + e_uv) )
 3 layers, hidden dimension 64, dropout 0.2, residual connections, mean+sum
 pooling, Adam at 1e-3, batch size 128. Atom features are 45-dimensional over
 23 elements plus a catch-all; bond features are 7-dimensional.
+
+![Message passing: an atom's receptive field after zero, one and two layers](docs/figures/message-passing.svg)
+
+Each layer extends an atom's receptive field by one bond, so the layer count
+determines how far an atom can see. Three layers is comparable in reach to
+the fingerprint's radius 2, with learned rather than fixed features.
+
+```mermaid
+flowchart TD
+    X["Atom features<br/>45 numbers per atom"] --> ENC["Linear encoder<br/>45 to 64"]
+    ENC --> MP["Message passing x3"]
+    E["Bond features<br/>7 numbers per bond"] --> MP
+    MP --> P1["Mean pooling<br/>average local environment"]
+    MP --> P2["Sum pooling<br/>size and motif counts"]
+    P1 --> CAT["Concatenate<br/>128 numbers per molecule"]
+    P2 --> CAT
+    CAT --> HEAD["Classifier MLP"]
+    HEAD --> OUT["One probability<br/>of activity"]
+
+    style OUT fill:#E1F5EE,stroke:#0F6E56
+```
+
+Two design points. The bond embedding is added to the neighbour's
+representation before the non-linearity, so the model sees *how* two atoms
+are bonded rather than only *that* they are. Aggregation is a sum rather than
+a mean: a mean cannot distinguish an atom with two identical neighbours from
+one with a single neighbour, which is the Graph Isomorphism Network choice
+and the source of its Weisfeiler–Lehman expressiveness guarantee.
 
 PyTorch Geometric was not used: it requires matching `torch-scatter` and
 `torch-sparse` builds that do not install reliably on CPU-only Windows. Graph
