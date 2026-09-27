@@ -1,4 +1,4 @@
-# Antiviral activity prediction under leakage-safe evaluation
+# Antiviral Activity Prediction: GNNs vs. Fingerprints under Scaffold Splits
 
 Benchmarking molecular fingerprint baselines against a graph neural network
 on the MoleculeNet HIV dataset, under scaffold splitting, with uncertainty
