@@ -4,12 +4,12 @@ Benchmarking molecular fingerprint baselines against a graph neural network
 on the MoleculeNet HIV dataset, under scaffold splitting, with uncertainty
 estimates and a per-molecule error analysis.
 
-**Headline result.** Under a leakage-safe split, none of the three models is
-statistically distinguishable from the others, and all of them perform *at
-chance* on the quarter of test molecules least similar to their training
-data. Aggregate scores conceal this: the models interpolate among familiar
-chemistry rather than generalising to new chemistry, which is the capability
-a virtual screening campaign actually requires.
+**Headline result.** Under a leakage-safe scaffold split, a graph neural
+network does not outperform Morgan fingerprint baselines: AUPRC 0.348 ± 0.043
+against 0.395 ± 0.021 for a random forest and 0.366 ± 0.024 for logistic
+regression, with no pairwise difference statistically significant. The choice
+of split protocol moves the reported number roughly three times further than
+the choice of model does.
 
 ---
 
@@ -35,9 +35,8 @@ This project therefore has two aims:
    representation, outperforms a hand-designed fingerprint under an honest
    split.
 
-A third question emerged from the results and became the most informative
-outcome: *where* within the test set the models' performance actually comes
-from.
+A per-molecule error analysis then examines where within the test set that
+performance originates.
 
 ---
 
@@ -322,8 +321,8 @@ nearest *training active* is similar occupy the 86th percentile of the
 forest's ranking on average, while isolated actives occupy the 42nd —
 indistinguishable from random placement.
 
-**This is the principal finding of the project.** The aggregate AUPRC of 0.17
-is an average over a range running from no signal to substantial signal.
+The aggregate AUPRC of 0.17 is therefore an average over a range running
+from no signal to substantial signal.
 These models interpolate among chemistry resembling their training set; they
 do not extrapolate beyond it. Since prospective screening is precisely the
 extrapolation case, the practical implication is that performance should be
@@ -503,20 +502,34 @@ docs/
 
 ## 13. Conclusions
 
-1. Structural leakage inflates AUPRC by a factor of roughly three on this
-   dataset. The choice of split protocol affects the reported number more
-   than the choice of model.
-2. A graph neural network does not outperform Morgan fingerprint baselines
-   here. No pairwise difference between the three models is statistically
-   significant on any metric or protocol.
-3. Full class balancing lowers AUPRC for every model on both scaffold
-   protocols.
-4. All three models perform at chance on the quarter of test molecules least
-   similar to their training data, and at ten to twelve times chance on the
-   most similar quarter. Aggregate metrics average over these two regimes and
-   conceal the distinction.
+1. **A graph neural network does not outperform Morgan fingerprint
+   baselines on this dataset.** Across three paired scaffold splits the GIN
+   reaches AUPRC 0.348 ± 0.043 against 0.395 ± 0.021 for the random forest
+   and 0.366 ± 0.024 for logistic regression, and no pairwise difference
+   between any two models is statistically significant on any metric or
+   protocol. A learned graph representation buys nothing measurable over a
+   hashed fingerprint here, at roughly fifty times the compute. With ~1,200
+   training actives and single-assay labels, the data — not the
+   representation — is the binding constraint.
 
-The fourth finding reframes the first three. A benchmark number under
-scaffold splitting is not a measure of generalisation to new chemistry; it is
-a weighted average over test molecules of varying familiarity. On this
-dataset, the portion that is genuinely novel contributes no signal at all.
+2. **The near-parity of logistic regression with both richer models
+   localises the signal.** A linear function of fragment presence cannot
+   represent interactions between fragments, yet performs comparably. Most of
+   the usable signal is therefore *which* fragments a molecule contains
+   rather than which co-occur, which is also why there is little headroom for
+   a model that learns its own representation to exploit.
+
+3. **Structural leakage inflates AUPRC by a factor of roughly three.** The
+   split protocol moves the headline number further than the model choice
+   does — a result that bears directly on how published benchmark figures
+   should be read.
+
+4. **Full class balancing lowers AUPRC for every model on both scaffold
+   protocols**, by 0.026 on average.
+
+5. **The benchmark figure is a weighted average over two regimes.** All three
+   models perform at chance on the quarter of test molecules least similar to
+   their training data and at ten to twelve times chance on the most similar
+   quarter. This qualifies conclusion 1 rather than displacing it: the models
+   are indistinguishable from one another, and they are indistinguishable
+   largely because none of them extrapolates beyond familiar chemistry.
