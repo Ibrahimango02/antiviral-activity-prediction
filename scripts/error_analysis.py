@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -51,9 +52,16 @@ def main() -> int:
     train, test = idx["train"], idx["test"]
     y = clean["y"].values
 
+    # Explicit about which run each prediction set comes from: the stage 4
+    # ablation previously overwrote these files because the path did not say.
     scores = {}
-    for path in sorted(PREDICTIONS.glob(f"{SPLIT}__*.npz")):
-        scores[path.stem.split("__", 1)[1]] = np.load(path)["y_score"]
+    for folder in ("baseline", "gnn_det"):
+        for path in sorted((PREDICTIONS / folder).glob(f"{SPLIT}__*.npz")):
+            scores[path.stem.split("__", 1)[1]] = np.load(path)["y_score"]
+    required = {"random_forest", "logistic_regression", "gin_seed0", "gin_seed1", "gin_seed2"}
+    missing = required - scores.keys()
+    if missing:
+        raise SystemExit(f"missing unweighted predictions: {sorted(missing)}")
 
     frame = clean.iloc[test].reset_index(drop=True)
     frame["y"] = y[test]
@@ -124,29 +132,45 @@ def main() -> int:
     print(buckets.to_string(index=False))
 
     # ---- 3. does weighting damage isolated actives? ----------------------
-    wpath = PREDICTIONS / f"{SPLIT}__gin_seed0.npz"
     print("\n--- class weighting vs structural isolation of actives ---")
-    weighted_files = sorted(PREDICTIONS.glob(f"{SPLIT}__ginw_seed*.npz"))
-    if not weighted_files:
-        print(
-            "weighted predictions were not saved under a distinct name, so this\n"
-            "test cannot run from stored files; see note in the log."
-        )
-    actives = frame[frame.y == 1]
+    weighted = {}
+    for path in sorted((PREDICTIONS / "gnnw_det").glob(f"{SPLIT}__*.npz")):
+        weighted[path.stem.split("__", 1)[1]] = np.load(path)["y_score"]
+    if len(weighted) != 3:
+        raise SystemExit("expected three weighted GIN seeds in predictions/gnnw_det")
+
+    frame["score_gin_weighted"] = np.mean(list(weighted.values()), axis=0)
+
+    # The Stage 4 log offers this as an interpretation: weighting forces the
+    # model to accommodate actives unlike any other active, at a cost to
+    # ranking. If true, weighting should damage the ranking of isolated
+    # actives more than that of actives with a close analogue in training.
+    actives = frame[frame.y == 1].copy()
+    actives["rank_un"] = frame["score_gin"].rank(pct=True)[actives.index]
+    actives["rank_we"] = frame["score_gin_weighted"].rank(pct=True)[actives.index]
+    actives["rank_shift"] = actives.rank_we - actives.rank_un
+
+    median = actives.nn_train_active.median()
+    isolated = actives[actives.nn_train_active < median]
+    similar = actives[actives.nn_train_active >= median]
     print(
-        "test actives: %d, mean similarity to nearest TRAIN ACTIVE %.3f (median %.3f)"
-        % (len(actives), actives.nn_train_active.mean(), actives.nn_train_active.median())
+        "test actives: %d, similarity to nearest TRAIN ACTIVE mean %.3f median %.3f"
+        % (len(actives), actives.nn_train_active.mean(), median)
     )
-    rank = frame["score_random_forest"].rank(pct=True)
-    frame["rf_pct"] = rank
-    iso = actives.nn_train_active < actives.nn_train_active.median()
     print(
-        "actives isolated from train actives: mean forest percentile %.3f\n"
-        "actives close to a train active:     mean forest percentile %.3f"
-        % (
-            frame.loc[actives.index[iso], "rf_pct"].mean(),
-            frame.loc[actives.index[~iso], "rf_pct"].mean(),
-        )
+        "  isolated actives (n=%d): mean percentile %.3f -> %.3f  (shift %+.3f)"
+        % (len(isolated), isolated.rank_un.mean(), isolated.rank_we.mean(), isolated.rank_shift.mean())
+    )
+    print(
+        "  similar  actives (n=%d): mean percentile %.3f -> %.3f  (shift %+.3f)"
+        % (len(similar), similar.rank_un.mean(), similar.rank_we.mean(), similar.rank_shift.mean())
+    )
+    t, pv = stats.ttest_ind(isolated.rank_shift, similar.rank_shift)
+    print("  difference in shift: t=%.2f  p=%.3f" % (t, pv))
+    corr = stats.spearmanr(actives.nn_train_active, actives.rank_shift)
+    print(
+        "  spearman(similarity to train active, rank shift) rho=%.3f p=%.3f"
+        % (corr.statistic, corr.pvalue)
     )
 
     frame.drop(columns=["bucket"]).to_csv(RESULTS / "error_test_molecules.csv", index=False)

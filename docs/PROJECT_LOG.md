@@ -771,3 +771,112 @@ that is the quantity weighting actually manipulates.
 - No resampling comparison. Undersampling the majority or SMOTE-style
   oversampling are the other standard responses to imbalance and were not
   tried.
+
+---
+
+## Stage 4 — Error analysis
+
+On the deterministic scaffold split, using the unweighted predictions.
+Similarity is Tanimoto over the same Morgan fingerprints the baselines use.
+
+**1. Performance collapses to chance on unfamiliar chemistry**
+
+Test molecules were split into quartiles by their similarity to the nearest
+*any* training molecule, and AUPRC recomputed within each quartile.
+
+| Quartile | n | actives | positive rate | Forest | LogReg | GIN |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Most isolated | 1092 | 22 | 2.0% | 0.044 | 0.017 | 0.020 |
+| Q2 | 988 | 19 | 1.9% | 0.115 | 0.099 | 0.131 |
+| Q3 | 1011 | 20 | 2.0% | 0.138 | 0.196 | 0.181 |
+| Most similar | 1021 | 30 | 2.9% | 0.355 | 0.275 | 0.362 |
+
+In the most isolated quartile every model is at or below its chance level of
+2.0% — logistic regression is *below* it. In the most similar quartile all
+three reach ten to twelve times chance. The headline numbers are an average
+over a range running from no signal to substantial signal.
+
+The honest reading: **these models do not generalise to unfamiliar chemistry
+at all.** They interpolate among structures resembling their training set.
+That is a sharper and more useful statement than "AUPRC 0.17 on a scaffold
+split", and it is invisible in any aggregate metric.
+
+The same pattern appears from the other direction. Test actives whose
+nearest *training active* is similar sit at the 86th percentile of the
+forest's ranking on average; isolated ones sit at the 42nd — indistinguishable
+from random placement.
+
+**2. Confident false positives look like training actives**
+
+| Model | Error type | Mean similarity to nearest train molecule |
+| --- | --- | ---: |
+| Forest | false positive | 0.696 |
+| Forest | false negative | 0.448 |
+| LogReg | false positive | 0.636 |
+| LogReg | false negative | 0.514 |
+| GIN | false positive | 0.612 |
+| GIN | false negative | 0.399 |
+| — | whole test set | 0.431 |
+
+The confident false positives are markedly *more* similar to the training
+set than the average test molecule, and the confident false negatives are
+less so. The models fail in a specific, interpretable way: they are
+confidently wrong about molecules closely resembling known actives but
+inactive in the assay — the classic activity-cliff case, where a small
+structural change abolishes activity — and they miss actives that resemble
+nothing they were trained on. Per-molecule detail in
+`results/error_confident_mistakes.csv`.
+
+**3. The Stage 4 interpretation was wrong**
+
+The Stage 4 entry offers an interpretation for why class weighting hurt:
+that up-weighting forces the model to accommodate noisy or structurally
+isolated actives at a cost to ranking. It is recorded there as an
+interpretation, not a finding. This tests it, by comparing each test active's
+percentile under the unweighted and weighted GIN.
+
+If the interpretation held, weighting should *damage* the ranking of
+isolated actives relative to those with a close training analogue. The
+opposite happened.
+
+| Test actives | n | Unweighted percentile | Weighted | Shift |
+| --- | ---: | ---: | ---: | ---: |
+| Isolated from train actives | 45 | 0.419 | 0.496 | **+0.077** |
+| Close to a train active | 46 | 0.865 | 0.859 | −0.006 |
+
+```
+difference in shift      t = 1.71,  p = 0.091
+spearman(similarity, shift)  rho = -0.117,  p = 0.269
+```
+
+Weighting *raised* isolated actives in the ranking by about 8 percentile
+points and left well-connected ones unchanged, which is the naive expected
+effect of paying more attention to hard positives. Neither comparison
+reaches significance, so the correct statement is that **the proposed
+mechanism is not supported.**
+
+Why AUPRC still fell is then a different question. The likely explanation is
+that AUPRC is dominated by the top of the ranking: lifting isolated actives
+from the 42nd to the 50th percentile adds nothing to precision at low recall,
+while whatever reordering accompanies it disturbs the top of the list, where
+AUPRC is decided. This is a new interpretation and is **also untested**; it
+predicts that weighting should damage precision most in the first few percent
+of the ranking, which the EF @ 1% drop (17.9 to 16.6 on the seeded splits) is
+consistent with but does not establish.
+
+The Stage 4 entry's interpretation should be read as superseded by this
+section. It is left in place rather than edited away, since the sequence —
+plausible mechanism proposed, then tested, then not supported — is the part
+worth keeping.
+
+**Limitations**
+
+- One split and one similarity metric. Tanimoto over Morgan fingerprints is
+  the natural choice given the baselines use those features, but it defines
+  "unfamiliar" in the baselines' own terms, which mildly favours them in the
+  quartile analysis.
+- Quartile AUPRC is computed on 19 to 30 actives per bucket, so the
+  individual values are noisy. The monotone trend across four buckets and
+  three models is the finding, not any single cell.
+- The isolation test uses the GIN only, since it is the model with weighted
+  and unweighted predictions saved per seed.
