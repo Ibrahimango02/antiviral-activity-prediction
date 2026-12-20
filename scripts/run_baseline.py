@@ -41,6 +41,7 @@ CLEAN = ROOT / "data" / "processed" / "hiv_clean.csv"
 FP_CACHE = ROOT / "data" / "processed" / "morgan_r2_2048.npy"
 SPLIT_DIR = ROOT / "data" / "processed" / "splits"
 RESULTS = ROOT / "results"
+PREDICTIONS = RESULTS / "predictions"
 
 # The deterministic split is the headline; the three seeded splits give error
 # bars; one random split is kept purely to quantify the leakage being avoided.
@@ -151,6 +152,15 @@ def run_one_split(
         # Selection is complete; only now does the test set get touched.
         matrix = features if family == "random_forest" else sparse_features
         test_score = best["model"].predict_proba(matrix[idx["test"]])[:, 1]
+        # Keep the raw test scores: precision-recall curves cannot be
+        # reconstructed from summary metrics, and regenerating them means
+        # retraining.
+        PREDICTIONS.mkdir(parents=True, exist_ok=True)
+        np.savez(
+            PREDICTIONS / f"{split_name}__{family}.npz",
+            y_true=y_test,
+            y_score=test_score,
+        )
         metrics = evaluate_scores(y_test, test_score)
         lo, hi = bootstrap_ci(y_test, test_score, metric="auprc", seed=model_seed)
         runs.append(

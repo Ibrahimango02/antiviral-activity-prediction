@@ -502,6 +502,11 @@ Seeded scaffold splits (three splits, averaged):
 Identical models, code and molecules. The only difference is how the held-out
 set was chosen, and AUPRC roughly doubles.
 
+![Test AUPRC for all three models across the three split protocols. Scores
+fall from roughly 0.45-0.50 on the random split to 0.13-0.17 on the
+deterministic scaffold split, against a chance level of
+3.5%.](figures/auprc-by-split.svg)
+
 Three observations:
 
 - **The ranking is stable across both protocols** — forest, logistic
