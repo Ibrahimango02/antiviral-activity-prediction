@@ -12,6 +12,10 @@ data/processed/
 results/**/*.tmp
 *.log
 
+# personal study notes, kept local so the published repo reads as a research
+# artifact rather than coursework
+docs/CONCEPTS.md
+
 # editors / OS
 .vscode/
 .idea/
