@@ -301,3 +301,86 @@ AUPRC is therefore 7.7× chance; on the random split, 15.2×.
 **Wall time:** 604 s for all five splits and both model families, on CPU.
 
 ---
+
+## Stage 3 — Graph neural network
+
+**Branch:** `stage-3/graph-neural-network`
+
+**What was done**
+
+- `src/graph.py` — molecules as graphs: atoms as nodes, bonds as edges in both
+  directions, with PyG-style batching (several graphs concatenated into one
+  disconnected graph plus a `batch` vector).
+- `src/gnn.py` — a GINE-style message-passing network in plain PyTorch.
+- `scripts/run_gnn.py` — training with early stopping on validation AUPRC.
+- `tests/test_graph.py` — 16 further tests (75 in total).
+
+**Architecture**
+
+```
+atom features (45) -> Linear -> 64
+  x3:  h_v <- MLP( (1 + eps) * h_v + SUM_u ReLU(h_u + e_uv) )   + residual
+mean-pool and sum-pool -> concatenate (128) -> MLP -> 1 logit
+63,684 parameters
+```
+
+Atom features (45 dims): element one-hot over 23 elements plus an "other"
+slot, heavy-atom degree, formal charge, attached hydrogens, aromaticity, ring
+membership. Bond features (7 dims): bond type one-hot plus other, conjugation,
+ring membership.
+
+**Why these choices**
+
+| Choice | Reason |
+| --- | --- |
+| Plain PyTorch, no PyTorch Geometric | PyG needs matching `torch-scatter` / `torch-sparse` builds that routinely fail on CPU-only Windows. Message passing here is one `index_add_`; the dependency bought nothing and risked an unreproducible environment. |
+| Sum aggregation (GIN), not mean (GCN) | Mean aggregation cannot distinguish an atom with two identical neighbours from one with a single neighbour — the average is identical. A sum can. Chemically that is a carbon bearing one methyl group versus two. GIN is provably as expressive as the Weisfeiler–Lehman isomorphism test. Asserted directly by `test_sum_aggregation_distinguishes_duplicate_neighbours`. |
+| An MLP after aggregation, not a single linear layer | The expressiveness result requires the function applied to the aggregated vector to be injective; one linear layer is not. |
+| Learnable `eps` | Scales an atom's own representation against its neighbours', rather than fixing that balance by hand. |
+| Bond features added to the neighbour's message (GINE) | Without this the model sees only *that* two atoms are bonded, never *how*. Bond type, conjugation and ring membership would otherwise be invisible. |
+| Residual connections | Three rounds of neighbourhood mixing drive atom representations toward each other (over-smoothing). Adding the input back preserves what distinguished each atom. |
+| Mean **and** sum pooling, concatenated | The mean describes the average local environment; the sum carries molecule size and total motif counts. Either alone discards something relevant. |
+| 3 layers | Reaches three bonds out, roughly comparable to the fingerprint's radius 2 — so the comparison is between *learned* and *fixed* features of similar scope, not between different receptive fields. |
+| Hard-coded element vocabulary | Deriving the element list from the dataset would let test molecules influence the input encoding — mild transductive leakage, trivially avoidable. Out-of-vocabulary atoms land in an explicit "other" slot and are counted (497 atoms), never silently encoded as all-zeros, which would be indistinguishable from "no information". |
+| Best epoch restored, not last | Otherwise early stopping only stops late and never recovers the best model. |
+
+**Graph diagnostics**
+
+```
+graphs                : 41,120
+atom feature dim      : 45     bond feature dim: 7
+mean atoms per graph  : 25.5   max: 222
+mean directed edges   : 54.9
+single-atom graphs    : 0
+out-of-vocabulary atoms: 497
+build time            : 15 s
+epoch time            : ~13 s on CPU (10 threads)
+```
+
+**Representation contrast with stage 2**
+
+| | Fingerprint baseline | Graph network |
+| --- | --- | --- |
+| Input | 2048 fixed bits | The molecular graph |
+| Features | Hand-designed, task-independent | Learned from this dataset's labels |
+| Fragment scope | Fixed radius 2 | Set by layer count, weights learned |
+| Hash collisions | Yes | None |
+| Capacity | 300 trees | 63,684 weights |
+
+The trade-off: the network can in principle find patterns no fixed
+fingerprint encodes, but must learn them from roughly 1,200 active molecules —
+a small number against 63,684 parameters.
+
+**Limitation to state plainly — an asymmetry in tuning effort**
+
+The baseline received a small hyperparameter search (two forest
+configurations, three regularisation strengths, selected on validation). The
+network's architecture was fixed a priori and only the stopping epoch is
+selected on validation. This is forced by the CPU budget and it **biases the
+comparison in the baseline's favour**. It is recorded here and in the script's
+docstring rather than resolved by quietly tuning the network harder, which
+would make any win unreportable.
+
+**Results:** _pending — training in progress._
+
+---

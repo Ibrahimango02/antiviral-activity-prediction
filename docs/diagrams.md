@@ -96,7 +96,76 @@ Two consequences worth stating:
 
 ---
 
-## 4. Scaffold vs fragment — two different things
+## 4. Message passing: how an atom's view grows
+
+Each message-passing layer lets an atom gather information from one bond
+further away. Three layers reach three bonds out.
+
+```mermaid
+flowchart LR
+    subgraph L0["Start"]
+        direction TB
+        A0["Central atom<br/>knows only itself"]
+    end
+    subgraph L1["After 1 layer"]
+        direction TB
+        A1["+ direct neighbours"]
+    end
+    subgraph L2["After 2 layers"]
+        direction TB
+        A2["+ atoms 2 bonds away"]
+    end
+    subgraph L3["After 3 layers"]
+        direction TB
+        A3["+ atoms 3 bonds away"]
+    end
+    A0 --> A1 --> A2 --> A3
+
+    style A3 fill:#EEEDFE,stroke:#534AB7
+```
+
+The layer count is therefore a decision about how far each atom can see. Three
+layers is roughly comparable in reach to the fingerprint's radius 2, but the
+features are learned rather than fixed.
+
+---
+
+## 5. One GIN layer, and the full forward pass
+
+```mermaid
+flowchart TD
+    X["Atom features<br/>45 numbers per atom"] --> ENC["Linear encoder<br/>45 to 64"]
+    ENC --> MP["Message passing x3"]
+    E["Bond features<br/>7 numbers per bond"] --> MP
+    MP --> P1["Mean pooling<br/>average local environment"]
+    MP --> P2["Sum pooling<br/>size and motif counts"]
+    P1 --> CAT["Concatenate<br/>128 numbers per molecule"]
+    P2 --> CAT
+    CAT --> HEAD["Classifier MLP"]
+    HEAD --> OUT["One probability<br/>of activity"]
+
+    style OUT fill:#E1F5EE,stroke:#0F6E56
+```
+
+Inside one layer, for every atom *v*:
+
+```
+h_v  <-  MLP( (1 + eps) * h_v  +  SUM over neighbours u of  ReLU(h_u + e_uv) )
+```
+
+The bond embedding `e_uv` is added to the neighbour's representation before the
+non-linearity. Without it the model would see only *that* two atoms are bonded,
+never *how* — bond type, conjugation and ring membership would be invisible.
+
+**Sum, not mean.** Mean aggregation cannot distinguish an atom with two
+identical neighbours from one with a single neighbour; a sum can. Chemically
+that is the difference between a carbon bearing one methyl group and one
+bearing two. This is the Graph Isomorphism Network choice and is why the model
+is provably as expressive as the Weisfeiler–Lehman isomorphism test.
+
+---
+
+## 6. Scaffold vs fragment — two different things
 
 ```mermaid
 flowchart TD
