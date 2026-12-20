@@ -1,7 +1,27 @@
 # Diagrams
 
-Written as Mermaid so GitHub renders them inline and they stay editable as
-text. These are the figures the README draws on.
+These figures are intended for the final report, so each is built to be
+readable on its own, with a caption that states what it shows.
+
+**Two formats, chosen by what the figure is.**
+
+- **Mermaid** for anything whose content is a sequence or a hierarchy — a
+  pipeline, a comparison of two procedures, a forward pass. Boxes and arrows
+  are the right shape for these, and keeping them as text means they stay
+  editable and render natively on GitHub.
+- **Standalone SVG** in `figures/` for anything that depends on *drawing the
+  thing itself* — a molecule, a neighbourhood, a spatial relationship. A box
+  labelled "atoms two bonds away" states the fact; a drawing shows it. These
+  carry their colours inline so they render anywhere.
+
+| # | Figure | Format |
+| --- | --- | --- |
+| 1 | Pipeline, end to end | Mermaid |
+| 2 | Random vs scaffold split | Mermaid |
+| 3 | Morgan fingerprint construction | SVG |
+| 4 | Message passing, growing receptive field | SVG |
+| 5 | GIN layer and forward pass | Mermaid |
+| 6 | Scaffold vs fragment | Mermaid |
 
 ---
 
