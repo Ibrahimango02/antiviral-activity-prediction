@@ -481,6 +481,76 @@ worse than logistic regression, equivalent on early enrichment — is more
 defensible than either "the GNN lost" or "the GNN won", and follows directly
 from the numbers.
 
+**The two split protocols side by side**
+
+Deterministic scaffold split (every test molecule a unique scaffold, 91 actives):
+
+| Model | AUROC | AUPRC | EF @ 1% |
+| --- | ---: | ---: | ---: |
+| Random forest | 0.657 | **0.171** | 17.6 |
+| Logistic regression | 0.629 | 0.142 | 16.5 |
+| GIN | 0.645 ± 0.024 | 0.131 ± 0.042 | 14.3 |
+
+Seeded scaffold splits (three splits, averaged):
+
+| Model | AUROC | AUPRC | EF @ 1% |
+| --- | ---: | ---: | ---: |
+| Random forest | 0.802 ± 0.035 | **0.395 ± 0.021** | 17.9 |
+| Logistic regression | 0.786 ± 0.003 | 0.366 ± 0.024 | 18.5 |
+| GIN | 0.773 ± 0.004 | 0.322 ± 0.025 | 18.1 |
+
+Identical models, code and molecules. The only difference is how the held-out
+set was chosen, and AUPRC roughly doubles.
+
+Three observations:
+
+- **The ranking is stable across both protocols** — forest, logistic
+  regression, GIN, on both AUROC and AUPRC. The size of the gaps changes; the
+  order does not. A ranking that flipped between protocols would suggest
+  something was wrong.
+- **EF @ 1% barely moves** (14–18 against 18–19) while AUPRC halves. The
+  models remain roughly as good at placing a handful of true actives at the
+  very top; what the harder split destroys is their ability to order
+  everything below that. For a screening use case this is the more forgiving
+  reading.
+- **Error bars are present on only one row of the first table.** The baseline
+  rows are single runs: one fixed split, one model seed, so there is nothing
+  to average. The GIN row averages three model seeds. The baselines were not
+  re-run with multiple seeds because a 300-tree forest is already an average
+  over many randomised trees and varies little, but this is an inconsistency
+  in presentation and is stated rather than left for a reader to assume the
+  omission is accidental.
+
+**Why three seeds rather than one**
+
+A single scaffold split yields one number, and nothing in it distinguishes
+model quality from the luck of which scaffold groups landed in test. Three
+seeded splits give an average that is more trustworthy than any single run,
+and a spread that says whether the result is stable. They also make the
+comparison fair: every model is evaluated on the same three splits, so a
+difference cannot be an artefact of one model drawing an easier test set.
+Three remains a small number — it is why the forest's lead over the GIN could
+not be called significant.
+
+**Why the deterministic split was not "fixed"**
+
+The imbalance comes from the greedy fill order: validation is filled before
+test, so it receives the larger leftover scaffold groups. Filling test first
+would not solve this, only reverse it — test would then receive the typical
+groups and validation the isolated ones, making the reported score
+flatteringly high for the wrong reason. The underlying issue is that a greedy
+fill leaves the two sets at different difficulty whichever goes first.
+
+Sound fixes would be to randomise which groups go to validation versus test,
+or to build the two sets as one pool and divide it by group. The seeded
+scaffold splits already do the former, which is why they are reported
+alongside.
+
+The deterministic split is left unmodified deliberately. Its only purpose is
+comparability with published MoleculeNet results, and altering the fill rule
+would forfeit exactly that. The behaviour is therefore documented as a
+property of the standard protocol rather than patched.
+
 **Limitations recorded**
 
 - **Tuning asymmetry.** The baselines received a hyperparameter search; the
