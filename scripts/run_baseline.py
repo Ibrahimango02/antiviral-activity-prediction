@@ -105,6 +105,7 @@ def run_one_split(
     model_seed: int,
     n_estimators: int,
     class_weight,
+    out_prefix: str,
     verbose: bool = True,
 ) -> tuple[list[dict], list[dict]]:
     idx = load_split(split_name)
@@ -156,7 +157,7 @@ def run_one_split(
         # reconstructed from summary metrics, and regenerating them means
         # retraining.
         # Keyed on the run's prefix; see the note in run_gnn.py.
-        out_dir = PREDICTIONS / args.out_prefix
+        out_dir = PREDICTIONS / out_prefix
         out_dir.mkdir(parents=True, exist_ok=True)
         np.savez(
             out_dir / f"{split_name}__{family}.npz",
@@ -226,7 +227,8 @@ def main() -> None:
     for split_name in args.splits:
         print(f"\n{split_name}")
         runs, selections = run_one_split(
-            split_name, features, sparse_features, y, args.model_seed, args.n_estimators, class_weight
+            split_name, features, sparse_features, y, args.model_seed,
+            args.n_estimators, class_weight, args.out_prefix,
         )
         all_runs.extend(runs)
         all_selections.extend(selections)
