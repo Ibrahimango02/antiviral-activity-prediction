@@ -233,9 +233,13 @@ def main() -> None:
             test_scores = predict(model, graphs, idx["test"], args.batch_size)
             # Raw scores are kept so precision-recall curves can be drawn
             # without retraining.
-            PREDICTIONS.mkdir(parents=True, exist_ok=True)
+            # Keyed on the run's prefix: without it the stage 4 ablation
+            # overwrites the stage 3 predictions, silently, because the
+            # split and model names are identical.
+            out_dir = PREDICTIONS / args.out_prefix
+            out_dir.mkdir(parents=True, exist_ok=True)
             np.savez(
-                PREDICTIONS / f"{split_name}__gin_seed{seed}.npz",
+                out_dir / f"{split_name}__gin_seed{seed}.npz",
                 y_true=y[idx["test"]],
                 y_score=test_scores,
             )

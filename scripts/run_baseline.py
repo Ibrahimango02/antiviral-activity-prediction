@@ -155,9 +155,11 @@ def run_one_split(
         # Keep the raw test scores: precision-recall curves cannot be
         # reconstructed from summary metrics, and regenerating them means
         # retraining.
-        PREDICTIONS.mkdir(parents=True, exist_ok=True)
+        # Keyed on the run's prefix; see the note in run_gnn.py.
+        out_dir = PREDICTIONS / args.out_prefix
+        out_dir.mkdir(parents=True, exist_ok=True)
         np.savez(
-            PREDICTIONS / f"{split_name}__{family}.npz",
+            out_dir / f"{split_name}__{family}.npz",
             y_true=y_test,
             y_score=test_score,
         )

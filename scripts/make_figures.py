@@ -21,6 +21,9 @@ from sklearn.metrics import precision_recall_curve
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 PREDICTIONS = RESULTS / "predictions"
+# Only unweighted runs feed the figures; the stage 4 ablation lives in its
+# own prefixes and is reported as a table, not a curve.
+UNWEIGHTED = ("baseline", "gnn_det", "gnn_rand", "gnn_randomctl")
 FIGURES = ROOT / "docs" / "figures"
 
 # One colour per model, held constant across both figures so a reader who
@@ -106,7 +109,7 @@ def chance_by_family() -> dict[str, float]:
     """
     rates: dict[str, list[float]] = {f: [] for f in FAMILY_ORDER}
     seen: set[str] = set()
-    for path in sorted(PREDICTIONS.glob("*.npz")):
+    for path in sorted(p for d in UNWEIGHTED for p in (PREDICTIONS / d).glob("*.npz")):
         split_name = path.stem.split("__", 1)[0]
         if split_name in seen:
             continue
@@ -222,7 +225,7 @@ def figure_leakage_bars(agg: pd.DataFrame, chance_levels: dict[str, float]) -> P
 def _draw_pr_panel(ax, split: str, title: str) -> bool:
     """One precision-recall panel. Returns False if predictions are missing."""
     available = (
-        sorted(PREDICTIONS.glob(f"{split}__*.npz")) if PREDICTIONS.exists() else []
+        [p for d in UNWEIGHTED for p in sorted((PREDICTIONS / d).glob(f"{split}__*.npz"))]
     )
     if not available:
         return False
