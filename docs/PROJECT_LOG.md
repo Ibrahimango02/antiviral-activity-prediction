@@ -162,6 +162,35 @@ real and should be named rather than waited for.
 | Small hyperparameter grids | With only ~100–200 validation actives, a large search would mostly fit noise, and it would blow the CPU budget. |
 | Test set scored once per configuration | Nothing is ever selected on test. |
 
+**Models trained**
+
+Both consume the identical 2048-bit Morgan fingerprint, so any difference
+between them is attributable to the model class and not to the
+representation.
+
+| | Random forest | Logistic regression |
+| --- | --- | --- |
+| Form | An ensemble of decision trees, each splitting on "is bit *k* set?" and voting | A single weight per bit; the weighted sum of a molecule's set bits is mapped to a probability |
+| Can represent fragment interactions | Yes — a tree path conditions one fragment on another | No — each bit contributes independently |
+| Configuration | 300 trees, `max_features` in {`sqrt`, 0.05} | L2 penalty, `alpha` in {33.3, 3.33, 0.333} |
+| Selected | `max_features='sqrt'` on most splits | `alpha=33.3` (strongest penalty) on every split |
+| Fit time | 30–90 s per configuration | under 1 s per configuration |
+
+The pairing is deliberate. The forest can express interactions between
+fragments and the linear model cannot, so the gap between them estimates how
+much of the signal in this dataset is interaction-driven.
+
+**Metrics reported**
+
+| Metric | Question it answers | Chance baseline |
+| --- | --- | --- |
+| AUROC | Over every (active, inactive) pair in the test set, in what fraction does the active receive the higher score? | 0.500, independent of class balance |
+| AUPRC | Walking down the ranked list, how well is precision sustained as recall increases? Sensitive to the top of the ranking only. | The split's positive rate (0.022–0.033 here) |
+| EF @ k% | How many times more actives does the top k% of the ranking contain than a random k% would? | 1.0 |
+
+Accuracy is excluded: at a 3.5% positive rate the majority-class predictor
+scores 96.5% while producing no useful ranking.
+
 **Fingerprint diagnostics**
 
 ```
@@ -208,6 +237,29 @@ AUPRC is therefore 7.7× chance; on the random split, 15.2×.
    Since the linear model cannot represent fragment interactions and performs
    comparably, most of the usable signal is *which* fragments are present
    rather than which co-occur. This is a useful prior for stage 3.
+
+   Head-to-head, by metric:
+
+   | Split | Metric | Random forest | Logistic regression | Separated? |
+   | --- | --- | ---: | ---: | --- |
+   | Deterministic | AUROC | **0.657** | 0.629 | Within the bootstrap interval |
+   | Deterministic | AUPRC | **0.171** | 0.142 | Intervals overlap heavily (0.100–0.263 vs 0.079–0.232) |
+   | Deterministic | EF @ 1% | **17.6** | 16.5 | No |
+   | Seeded (3) | AUROC | **0.802 ± 0.035** | 0.786 ± 0.003 | No |
+   | Seeded (3) | AUPRC | **0.395 ± 0.021** | 0.366 ± 0.024 | No |
+   | Seeded (3) | EF @ 1% | 17.9 | **18.5** | No — the linear model is marginally ahead |
+
+   The forest leads on five of six comparisons, and on none of them by a
+   margin exceeding the measured uncertainty. Enrichment at 1% actually
+   favours the linear model. The result is stated as parity, not as a win.
+
+   Near-parity between two structurally different models is a positive signal
+   about the pipeline: it indicates a genuine, learnable signal in the data
+   that does not depend on a particular model class, and it makes a silent
+   implementation error less likely, since both models would have to fail
+   identically. It also raises the bar for stage 3 — if a linear model over
+   fragment presence already reaches most of the available performance, there
+   may be limited headroom for a graph network to exploit.
 
 4. **A mediocre AUROC coexists with strong early enrichment.** AUROC 0.657 on
    the deterministic split, yet the top 1% of the ranking contains 17.6× more
