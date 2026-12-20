@@ -301,3 +301,203 @@ AUPRC is therefore 7.7× chance; on the random split, 15.2×.
 **Wall time:** 604 s for all five splits and both model families, on CPU.
 
 ---
+
+## Stage 3 — Graph neural network
+
+**Branch:** `stage-3/graph-neural-network`
+
+**What was done**
+
+- `src/graph.py` — molecules as graphs: atoms as nodes, bonds as edges in both
+  directions, with PyG-style batching (several graphs concatenated into one
+  disconnected graph plus a `batch` vector).
+- `src/gnn.py` — a GINE-style message-passing network in plain PyTorch.
+- `scripts/run_gnn.py` — training with early stopping on validation AUPRC.
+- `tests/test_graph.py` — 16 further tests (75 in total).
+
+**Architecture**
+
+```
+atom features (45) -> Linear -> 64
+  x3:  h_v <- MLP( (1 + eps) * h_v + SUM_u ReLU(h_u + e_uv) )   + residual
+mean-pool and sum-pool -> concatenate (128) -> MLP -> 1 logit
+63,684 parameters
+```
+
+Atom features (45 dims): element one-hot over 23 elements plus an "other"
+slot, heavy-atom degree, formal charge, attached hydrogens, aromaticity, ring
+membership. Bond features (7 dims): bond type one-hot plus other, conjugation,
+ring membership.
+
+**Why these choices**
+
+| Choice | Reason |
+| --- | --- |
+| Plain PyTorch, no PyTorch Geometric | PyG needs matching `torch-scatter` / `torch-sparse` builds that routinely fail on CPU-only Windows. Message passing here is one `index_add_`; the dependency bought nothing and risked an unreproducible environment. |
+| Sum aggregation (GIN), not mean (GCN) | Mean aggregation cannot distinguish an atom with two identical neighbours from one with a single neighbour — the average is identical. A sum can. Chemically that is a carbon bearing one methyl group versus two. GIN is provably as expressive as the Weisfeiler–Lehman isomorphism test. Asserted directly by `test_sum_aggregation_distinguishes_duplicate_neighbours`. |
+| An MLP after aggregation, not a single linear layer | The expressiveness result requires the function applied to the aggregated vector to be injective; one linear layer is not. |
+| Learnable `eps` | Scales an atom's own representation against its neighbours', rather than fixing that balance by hand. |
+| Bond features added to the neighbour's message (GINE) | Without this the model sees only *that* two atoms are bonded, never *how*. Bond type, conjugation and ring membership would otherwise be invisible. |
+| Residual connections | Three rounds of neighbourhood mixing drive atom representations toward each other (over-smoothing). Adding the input back preserves what distinguished each atom. |
+| Mean **and** sum pooling, concatenated | The mean describes the average local environment; the sum carries molecule size and total motif counts. Either alone discards something relevant. |
+| 3 layers | Reaches three bonds out, roughly comparable to the fingerprint's radius 2 — so the comparison is between *learned* and *fixed* features of similar scope, not between different receptive fields. |
+| Hard-coded element vocabulary | Deriving the element list from the dataset would let test molecules influence the input encoding — mild transductive leakage, trivially avoidable. Out-of-vocabulary atoms land in an explicit "other" slot and are counted (497 atoms), never silently encoded as all-zeros, which would be indistinguishable from "no information". |
+| Best epoch restored, not last | Otherwise early stopping only stops late and never recovers the best model. |
+
+**Graph diagnostics**
+
+```
+graphs                : 41,120
+atom feature dim      : 45     bond feature dim: 7
+mean atoms per graph  : 25.5   max: 222
+mean directed edges   : 54.9
+single-atom graphs    : 0
+out-of-vocabulary atoms: 497
+build time            : 15 s
+epoch time            : ~13 s on CPU (10 threads)
+```
+
+**Representation contrast with stage 2**
+
+| | Fingerprint baseline | Graph network |
+| --- | --- | --- |
+| Input | 2048 fixed bits | The molecular graph |
+| Features | Hand-designed, task-independent | Learned from this dataset's labels |
+| Fragment scope | Fixed radius 2 | Set by layer count, weights learned |
+| Hash collisions | Yes | None |
+| Capacity | 300 trees | 63,684 weights |
+
+The trade-off: the network can in principle find patterns no fixed
+fingerprint encodes, but must learn them from roughly 1,200 active molecules —
+a small number against 63,684 parameters.
+
+**Limitation to state plainly — an asymmetry in tuning effort**
+
+The baseline received a small hyperparameter search (two forest
+configurations, three regularisation strengths, selected on validation). The
+network's architecture was fixed a priori and only the stopping epoch is
+selected on validation. This is forced by the CPU budget and it **biases the
+comparison in the baseline's favour**. It is recorded here and in the script's
+docstring rather than resolved by quietly tuning the network harder, which
+would make any win unreportable.
+
+**Why these three models — a ladder of complexity**
+
+| Model | What it establishes |
+| --- | --- |
+| Logistic regression | The floor. How far a purely linear function of fragment presence can go. Fast, interpretable, no interactions. |
+| Random forest | The strong classical baseline. Handles thousands of binary features, captures interactions between fragments, and is famously hard to beat on small, noisy chemistry datasets. |
+| GIN | The modern approach. Reads the molecular graph rather than a hashed summary and learns its own features. |
+
+The logic is that the added complexity has to earn its place. If the graph
+network cannot beat the two cheap models, the finding is that the complexity
+does not pay off on this data — which is a legitimate result, not a failure.
+
+**Results — deterministic split, 3 model seeds**
+
+A first run capped at 30 epochs was discarded as the headline because two of
+three seeds were still improving when the cap stopped them: training was
+ended by the budget, not by early stopping. The cap was raised to 60 with
+patience 8, after which all three seeds stopped on their own (42, 29, 54
+epochs).
+
+| Seed | Best epoch | Validation AUPRC | Test AUROC | Test AUPRC |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 34 | 0.359 | 0.648 | 0.082 |
+| 1 | 21 | 0.335 | 0.667 | 0.153 |
+| 2 | 46 | 0.388 | 0.619 | 0.157 |
+| **Mean** | | | **0.645 ± 0.024** | **0.131 ± 0.042** |
+
+**Training longer improved validation and degraded test.** Across all six
+runs of both budgets, the correlation between validation AUPRC and test AUPRC
+is **−0.19** — validation carries essentially no information about test on
+this split.
+
+```
+validation AUPRC   0.320  0.335  0.347  0.359  0.335  0.388
+test AUPRC         0.150  0.158  0.120  0.082  0.153  0.157
+```
+
+The cause is structural. In the deterministic split, validation is filled
+*before* test, so validation receives the larger leftover scaffold groups and
+test receives the most isolated chemistry. The two sets are drawn from
+measurably different distributions (positive rates 2.85% and 2.21%). Early
+stopping optimises for validation, and a longer budget optimises harder,
+drifting further from what test rewards.
+
+The baselines were less exposed to this because their hyperparameter grid was
+coarse — the two forest configurations scored 0.4165 and 0.4178 on
+validation, so a wrong choice cost almost nothing. The network selects among
+40+ epochs and the choice matters greatly.
+
+**Results — seeded scaffold splits, paired across all models**
+
+| Model | AUROC | AUPRC | EF @ 1% |
+| --- | ---: | ---: | ---: |
+| Random forest | 0.802 ± 0.035 | **0.395 ± 0.021** | 17.9 |
+| Logistic regression | 0.786 ± 0.003 | 0.366 ± 0.024 | 18.5 |
+| GIN | 0.773 ± 0.004 | 0.322 ± 0.025 | 18.1 |
+
+Paired t-tests over the three splits (same splits for every model):
+
+| Comparison | Metric | Mean difference | t | p |
+| --- | --- | ---: | ---: | ---: |
+| Forest − GIN | AUPRC | +0.073 | 2.75 | 0.110 |
+| Forest − GIN | AUROC | +0.029 | 1.47 | 0.279 |
+| Forest − GIN | EF @ 1% | −0.23 | −0.19 | 0.865 |
+| LogReg − GIN | AUPRC | +0.044 | 5.30 | **0.034** |
+| LogReg − GIN | AUROC | +0.012 | 2.79 | 0.108 |
+| LogReg − GIN | EF @ 1% | +0.40 | 0.26 | 0.821 |
+
+**Findings**
+
+1. **The graph network does not outperform the fingerprint baselines.** It
+   ranks last on both AUROC and AUPRC on every split family tested.
+
+2. **The forest's apparent lead over the GNN is not statistically
+   significant** at three splits (AUPRC p = 0.110). The per-split differences
+   are 0.125, 0.049 and 0.044 — one large and two small, the pattern that
+   defeats a paired test at n = 3. The gap is not claimed on this evidence.
+
+3. **Logistic regression beats the GNN significantly** (p = 0.034) while the
+   forest does not, because the logistic differences are tightly consistent
+   (0.048, 0.028, 0.055) while the forest's vary. A paired test rewards
+   consistency, not magnitude. Worth stating explicitly, since the opposite
+   conclusion would be drawn from the means alone.
+
+4. **On early enrichment all three models are indistinguishable** (17.9,
+   18.5, 18.1; p = 0.87 and 0.82). EF @ 1% is the metric that maps to
+   practice — which compounds get sent to the lab. On the measure a chemist
+   would act on, a hand-designed fingerprint and a learned graph network
+   perform identically. The network's deficit lies in ordering the middle and
+   tail of the ranking, which nobody tests.
+
+5. **The epoch at which the network peaked varied enormously** across splits:
+   3, 31 and 43. Same architecture, same data, different held-out chemistry.
+   Consistent with optimising from roughly 1,100 training actives.
+
+The layered conclusion — not significantly worse than the forest, significantly
+worse than logistic regression, equivalent on early enrichment — is more
+defensible than either "the GNN lost" or "the GNN won", and follows directly
+from the numbers.
+
+**Limitations recorded**
+
+- **Tuning asymmetry.** The baselines received a hyperparameter search; the
+  network's architecture was fixed a priori with only the stopping epoch
+  selected. This biases the comparison in the baselines' favour. Resolving it
+  would require an architecture search the CPU budget does not allow.
+- **Validation is not a reliable selection signal on the deterministic
+  split**, for the structural reason above. This affects any model with a
+  tunable stopping point and should be read as a property of that split, not
+  of the network.
+- **Three splits is too few for the statistical comparisons.** Non-significance
+  here means "not demonstrated", not "no difference". Ten or more seeds would
+  be needed to settle the forest-versus-GIN gap, which is future work rather
+  than a conclusion.
+- **No architecture search.** Hidden width, depth, learning rate and dropout
+  were set once and never varied.
+
+**Wall time:** roughly 55 minutes for all six training runs on CPU.
+
+---
