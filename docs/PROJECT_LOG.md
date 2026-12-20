@@ -696,6 +696,31 @@ to 16.6 for the forest and 18.5 to 16.6 for logistic regression on the
 seeded splits, and was unchanged for the forest on the deterministic split.
 No model benefited on any metric.
 
+**Why both protocols were included**
+
+The seeded splits are the fair-comparison protocol and carry the headline
+numbers. The deterministic split was included here for a specific reason: its
+test set has the rarest actives at 2.2%, so if class weighting helps
+anywhere, it should help most there. Running the ablation only where it was
+convenient would have left the obvious objection unanswered. It hurt there
+too, which strengthens the finding. It remains the secondary, pessimistic
+case, for the fill-order reason recorded in Stage 3.
+
+**Why 25.6, and whether a milder weight would do better**
+
+The value is not tuned. It is the train set's negative-to-positive ratio —
+the "fully balanced" setting and the standard default that
+`class_weight="balanced"` supplies. It was chosen because it is what a
+reader would assume was tried, not because it is optimal.
+
+A milder weight (2, or 5) is the obvious next experiment and is genuinely
+open. The evidence gives a weak steer rather than an answer: every
+full-strength result was worse than none, which is consistent with the
+optimum sitting at or near a weight of 1. A mild weight could land slightly
+above, slightly below, or level with no weighting, and only a sweep would
+settle it. The cost is the obstacle — the network runs dominate, so even two
+extra weight values would add roughly an hour of CPU.
+
 **Why weighting hurts here**
 
 The prediction was that weighting would do nothing. It did something, in the
@@ -712,6 +737,18 @@ the strongest available L2 penalty won on every split in Stage 2. Both
 findings point the same way — on this dataset the binding constraint is
 noise and scarcity of positives, not insufficient attention to them.
 
+Mechanistically this sits in the overfitting family: the model is bending
+its decision surface around individual training examples at the cost of
+generalisation. It differs from textbook overfitting in its cause — the
+driver is the loss weighting rather than excess model capacity.
+
+**This explanation is not tested.** It is the most plausible reading of the
+result and it agrees with the Stage 2 regularisation evidence, but no
+experiment here isolates label noise as the mechanism. Testing it would mean
+something like measuring whether the weighted models' new errors concentrate
+on actives that are structurally isolated from all other actives. Stated as
+an interpretation, not a finding.
+
 **What this licenses**
 
 The ablation does not show that class weighting is a bad idea in general.
@@ -727,7 +764,10 @@ that is the quantity weighting actually manipulates.
   weighting in general rather than about any single model.
 - Only one weighting scheme was tested — the balanced ratio. Intermediate
   values (say 5 or 10 rather than 25.6) were not swept, and a milder weight
-  might be neutral rather than harmful.
+  might be neutral rather than harmful. The supportable claim is therefore
+  that *full class balancing* lowered AUPRC for every model on both scaffold
+  protocols — not that class weighting is unhelpful on this dataset in
+  general.
 - No resampling comparison. Undersampling the majority or SMOTE-style
   oversampling are the other standard responses to imbalance and were not
   tried.
