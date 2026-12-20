@@ -304,6 +304,46 @@ AUPRC is therefore 7.7× chance; on the random split, 15.2×.
 
 ## Stage 3 — Graph neural network
 
+> **⚠ Every GIN number below this line is superseded and must not be quoted.**
+>
+> The training runs that produced them were not reproducible. Re-running the
+> identical command with identical seeds gave different results:
+>
+> | | best epochs | test AUPRC (deterministic split) |
+> | --- | --- | ---: |
+> | first run | 34, 21, 46 | 0.131 ± 0.042 |
+> | repeat run | 19, 32, 11 | 0.167 ± 0.006 |
+>
+> **Cause.** The GINE layer aggregates with `index_add_`, which PyTorch
+> documents as non-deterministic: when several threads add into the same row
+> the summation order varies, and floating-point addition is not associative.
+> Two seeded runs diverged in the last bits of the first epoch's loss
+> (0.225786 against 0.226585) and compounded from there. `torch.manual_seed`
+> cannot prevent this, which is why the seeding looked correct on inspection.
+>
+> **Why a rounding difference moved the headline by 28%.** Early stopping
+> selects the epoch with the best validation AUPRC. That curve is noisy and
+> nearly flat near its peak, so a difference far below any meaningful
+> tolerance flips which epoch wins — 34 against 19. The selected models are
+> genuinely different, and on this split their test scores differ a lot. This
+> is the validation-instability finding recorded below, now with a measured
+> mechanism rather than an inference.
+>
+> **Fix.** `torch.use_deterministic_algorithms(True)` plus seeding Python's
+> `random`, both in `set_seed`. Verified: two consecutive runs are now
+> byte-identical across every logged column.
+>
+> **How it was caught.** Only by accident. Saving per-molecule predictions for
+> the precision-recall figure required re-running the same command, and the
+> numbers moved. Had predictions been saved on the first run, this would not
+> have surfaced. Recorded because the near-miss is the lesson: a result that
+> is never recomputed is never checked.
+>
+> **Scope.** GIN results only. The baselines are unaffected — scikit-learn's
+> seeding is sound, and every baseline number reproduced exactly on re-run.
+>
+> Replacement numbers are pending a full re-run of all GIN experiments.
+
 **Branch:** `stage-3/graph-neural-network`
 
 **What was done**

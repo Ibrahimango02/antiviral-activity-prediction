@@ -1,0 +1,2 @@
+split_name,split_family,model,model_seed,best_epoch,pos_weight,valid_auprc,auroc,auprc,auprc_over_baseline,ef_1pct,ef_5pct,n,n_positive,positive_rate,auprc_ci_low,auprc_ci_high
+random_seed0,random,gin,0,24,,0.4318628908789579,0.8107745585796508,0.4500829227371099,13.811499838022357,25.44739716053877,11.470221706998986,4112,134,0.0325875486381323,0.3585000933146455,0.540394703647071
