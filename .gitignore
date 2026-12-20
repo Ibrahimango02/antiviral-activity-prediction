@@ -1,0 +1,19 @@
+# environment
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# raw data is downloaded by scripts/download_data.py, not committed
+data/raw/
+data/processed/
+
+# keep results/ tracked (CSVs and plots are deliverables), but not scratch
+results/**/*.tmp
+*.log
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
