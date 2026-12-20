@@ -1,0 +1,2 @@
+group,auroc_mean,auroc_std,auroc_count,auprc_mean,auprc_std,auprc_count,ef_1pct_mean,ef_1pct_std,ef_1pct_count
+scaffold_deterministic,0.6448325776851019,0.02386828422225695,3,0.13072662880610678,0.041963464050411445,3,14.32752613240418,3.817846647399208,3
