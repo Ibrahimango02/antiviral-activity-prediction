@@ -59,8 +59,8 @@ flowchart TD
     J --> M
     L --> M
 
-    style G fill:#FAEEDA,stroke:#854F0B
-    style M fill:#E1F5EE,stroke:#0F6E56
+    style G fill:#FAEEDA,stroke:#854F0B,color:#1F1F1F
+    style M fill:#E1F5EE,stroke:#0F6E56,color:#1F1F1F
 ```
 
 Validation selects hyperparameters and the stopping epoch. The test set is
@@ -126,8 +126,8 @@ flowchart LR
         SE["test<br/>mol 3, mol 4<br/>(both skeleton B)"]
     end
 
-    style RE fill:#FCEBEB,stroke:#A32D2D
-    style SE fill:#E1F5EE,stroke:#0F6E56
+    style RE fill:#FCEBEB,stroke:#A32D2D,color:#1F1F1F
+    style SE fill:#E1F5EE,stroke:#0F6E56,color:#1F1F1F
 ```
 
 Four molecules, split two ways: 1 and 2 share a core skeleton, 3 and 4 share
@@ -145,8 +145,8 @@ flowchart TD
     S --> SU["Used for: deciding<br/>which split a molecule goes to"]
     F --> FU["Used for: the model's<br/>input features"]
 
-    style S fill:#FAECE7,stroke:#993C1D
-    style F fill:#EEEDFE,stroke:#534AB7
+    style S fill:#FAECE7,stroke:#993C1D,color:#1F1F1F
+    style F fill:#EEEDFE,stroke:#534AB7,color:#1F1F1F
 ```
 
 Two molecules can carry different scaffolds and still share many fragments,
@@ -248,7 +248,7 @@ flowchart TD
     CAT --> HEAD["Classifier MLP"]
     HEAD --> OUT["One probability<br/>of activity"]
 
-    style OUT fill:#E1F5EE,stroke:#0F6E56
+    style OUT fill:#E1F5EE,stroke:#0F6E56,color:#1F1F1F
 ```
 
 Two design points. The bond embedding is added to the neighbour's
