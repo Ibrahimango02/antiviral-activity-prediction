@@ -1,7 +1,8 @@
 # Diagrams
 
-These figures are intended for the final report, so each is built to be
-readable on its own, with a caption that states what it shows.
+Working source for the figures. All six now appear in the README; this file
+keeps them together with the reasoning behind each, which the report states
+more briefly.
 
 **Two formats, chosen by what the figure is.**
 
